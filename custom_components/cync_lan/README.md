@@ -386,6 +386,27 @@ caveats. They appear only when the option above is enabled.
 | `set_multicolor_segment_count` | Set the total logical segment count for a custom MultiColor scheme. |
 | `set_multicolor_segments` | Set up to 2 segments' position/color in one call, for a custom MultiColor scheme. |
 
+## HomeKit with HAP Bridge
+
+Cync LAN ships a profile for [HAP Bridge](https://github.com/Proxy-alt/hap-bridge)
+(`hap_bridge.py`), a HomeKit bridge for Home Assistant. There is nothing to
+configure; with both installed, your Cync devices show up in the Home app.
+
+HAP Bridge's own mapping already handles most of this integration: lights
+(with color temperature and Adaptive Lighting), switches and outlets, fans,
+scenes, schedules and motion sensors. It leaves out the diagnostic and config
+entities, and the light-group members you've hidden. The profile only
+describes the **wire-free switch**, which becomes one programmable switch in
+Home that you can use as an automation trigger. Without the profile it would
+appear as an occupancy sensor, with no way to see the presses. Home gets a
+single press only: the switch can't report which button, or a double or long
+press (see **Event** above).
+
+Home keys rooms and automations on its accessories, so a wire-free switch that
+HAP Bridge already exposed as an occupancy sensor shows up as a new accessory
+the first time the bridge restarts with this version. Its old occupancy tile
+goes away.
+
 ## Use cases
 
 **Keep lighting control working when your internet is down.** Cync's own
