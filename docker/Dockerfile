@@ -20,7 +20,7 @@ RUN npm run build
 # `python:3.14-slim` currently resolves to exactly this image, but the distro
 # is named explicitly so a future Debian release cannot silently change the
 # runtime underneath a rebuild, and so Dependabot has a concrete tag to bump.
-FROM python:3.14-slim-trixie
+FROM python:3.15-slim-trixie
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
