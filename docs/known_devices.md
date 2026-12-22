@@ -13,6 +13,8 @@ Devices known to work, kind of work, and known not to work are listed here.
 - Cync: Full color LED light strip [responds slightly differently than other devices]
     - Outdoor light strip should also work, currently unconfirmed
 - Cync undercabinet lights
+- Cync Dynamic Effects Outdoor Smart Eave Lights (type 127, CEV100CDOD) [reported upstream in
+  baudneo/cync-lan#48, not yet confirmed here]
 - Cync wafer / down lights
 - Fan controller: on/off, percentage-slider and preset-speed control, with real state sync back
   from the device (not HASS optimistic state).

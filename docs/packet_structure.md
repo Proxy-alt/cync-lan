@@ -25,6 +25,17 @@ See the table below for a breakdown of this example header: `23 00 00 00 1a`
 - packet multiplier example: `0x23 0x00 0x00 0x02 0x03` = 2 * 256 = 512 + 3 (last byte is data len) = 515
 - **header length is not included in data length**
 
+## 0x03
+XLink activation. A Wi-Fi device sends this instead of 0x23 on its first connection after a factory reset, and
+repeats it every 15 seconds until it is answered. Worked out by @jsandai in baudneo/cync-lan#63 on a type 68 plug.
+
+`03 | 4B length | 03 | 00 06 | Wi-Fi MAC (6B) | ... | 32 ASCII hex chars | 00`
+
+### Response
+`08 | 4B length | 00 | device id (4B) | 00 10 | auth code (16 ASCII chars)`
+
+The device stores the id and auth code in flash and logs in with them (0x23) straight away.
+
 ## 0x23
 This is what I assume to be an auth packet. It includes an authorization code that can be pulled from the 
 cloud using nikshrivs cync_data.json exporter.
@@ -59,6 +70,19 @@ This seems to be a device connection packet, the device will not respond to comm
 
 ### Response
 The server responds with a 0xc8 packet: `0xC8 0x00 0x00 0x00 0x0B 0x0D 0x07 0xE8 0x03 0x0A 0x01 0x0C 0x04 0x1F 0xFE 0x0C`
+
+It carries the current local time (worked out by @jsandai in baudneo/cync-lan#65). The example is
+Sunday 2024-03-10 12:04:31, UTC-05:00:
+
+| byte  | value     | description                                 |
+|-------|-----------|---------------------------------------------|
+| 5     | 0x0D      | ?                                           |
+| 6-7   | 0x07 0xE8 | year                                        |
+| 8     | 0x03      | month                                       |
+| 9     | 0x0A      | day                                         |
+| 10    | 0x01      | day of week, Sunday = 1                     |
+| 11-13 | 0C 04 1F  | hour, minute, second                        |
+| 14-15 | 0xFE 0x0C | UTC offset as signed +/-HHMM (0xFE0C = -500) |
 
 ## 0xd3
 This is a ping from the device to the server.

@@ -9,6 +9,24 @@ Docker/MQTT add-on's own version scheme - all three are versioned and
 released separately, even though this integration depends on `cync-lan` to
 do the actual protocol work.
 
+### 2.16.0
+
+**Requires cync-lan 0.17.0,** which brings over fixes from
+[baudneo/cync-lan](https://github.com/baudneo/cync-lan) by @crdson93, @jsandai
+and @nathandlawrence. They are covered by tests here, not yet confirmed on
+hardware, so reports are welcome.
+
+- **Bulbs switched off at the wall now become unavailable** instead of staying
+  on until a restart. Not with cloud passthrough on.
+- **Devices are told the real time.** Every device used to be told it was
+  10 March 2024. Schedules stored on a device may run at different times now.
+- **Factory-reset Wi-Fi devices can connect without the cloud.**
+- **Commands always use a device's own connection** when it has one, which
+  helps devices out of Bluetooth range of the others.
+- **Outdoor Smart Eave Lights (type 127) are supported**
+  ([#57](https://github.com/Proxy-alt/cync-lan/issues/57),
+  [#59](https://github.com/Proxy-alt/cync-lan/issues/59)).
+
 ### 2.15.2
 
 **Requires cync-lan 0.16.3.**
