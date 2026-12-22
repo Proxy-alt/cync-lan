@@ -9,6 +9,27 @@ Docker/MQTT add-on's own version scheme - all three are versioned and
 released separately, even though this integration depends on `cync-lan` to
 do the actual protocol work.
 
+### 2.15.2
+
+**Requires cync-lan 0.16.3.**
+
+**An expired cloud token no longer removes all your devices.** If the token
+expired just as the scheduled export refresh ran, every device was deleted from
+Home Assistant, often once a week
+([#67](https://github.com/Proxy-alt/cync-lan/issues/67)). The token is now
+renewed in time, and a failed refresh leaves your devices alone. If the Cync
+cloud rejects the saved login, Home Assistant asks you to sign in again.
+
+A refresh that would remove every device is now ignored. If you really have
+emptied your Cync account, delete the integration instead.
+
+**New: wire-free switches work as HomeKit buttons through HAP Bridge.** With
+[HAP Bridge](https://github.com/Proxy-alt/hap-bridge) installed, a wire-free
+switch appears in the Home app as a programmable switch instead of an occupancy
+sensor that never showed anything. Home gets a single press only. A switch that
+HAP Bridge already exposed comes back as a new accessory, so its room and
+automations need setting again. Without HAP Bridge nothing changes.
+
 ### 2.15.1
 
 **Requires cync-lan 0.16.2.** The library fixes in it are the main reason to

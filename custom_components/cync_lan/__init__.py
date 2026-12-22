@@ -55,7 +55,7 @@ from .const import (
     MANUFACTURER,
 )
 from .services import async_setup_services, async_unload_services
-from .util import configure_environment, refresh_cloud_export
+from .util import configure_environment, get_cloud_api, refresh_cloud_export
 
 if TYPE_CHECKING:
     from cync_lan.server import nCyncServer
@@ -400,12 +400,20 @@ async def _refresh_export_and_reload_if_changed(
     reference to each platform's async_add_entities callback for
     incremental addition - see quality_scale.yaml for the reasoning. A
     refresh with only removals, no additions, no longer reloads at all.
+
+    A failed refresh removes nothing, and neither does one that would remove
+    every device: that is far likelier a bad export than an emptied account
+    (#67). If only a new login can fix it, the user is asked to reauthenticate.
     """
     from cync_lan.utils import parse_config
 
     try:
         before = await hass.async_add_executor_job(_config_mtime, cfg_file)
-        await refresh_cloud_export(hass)
+        if not await refresh_cloud_export(hass):
+            _LOGGER.warning("Cync export refresh failed, keeping the current devices")
+            if get_cloud_api(hass).needs_reauth is True:
+                entry.async_start_reauth(hass)
+            return
         after = await hass.async_add_executor_job(_config_mtime, cfg_file)
         if before == after:
             return
@@ -415,6 +423,13 @@ async def _refresh_export_and_reload_if_changed(
         new_ids = set(new_map)
         removed_ids = old_ids - new_ids
         added_ids = new_ids - old_ids
+
+        if old_ids and not new_ids:
+            _LOGGER.warning(
+                "The refreshed Cync export has no devices, keeping the current %d",
+                len(old_ids),
+            )
+            return
 
         if removed_ids:
             _remove_stale_devices(hass, entry, removed_ids)

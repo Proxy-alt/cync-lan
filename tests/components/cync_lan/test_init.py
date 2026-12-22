@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -342,6 +343,7 @@ async def test_refresh_removed_device_deletes_from_registry_without_reload(
 
     async def _touch_mtime():
         cfg_file.write_text("devices: {1: {}}")  # different content -> new mtime
+        return True
 
     with (
         patch("cync_lan.cloud_api.CyncCloudAPI") as mock_api_cls,
@@ -378,6 +380,7 @@ async def test_refresh_added_device_triggers_reload(hass, tmp_path):
 
     async def _touch_mtime():
         cfg_file.write_text("devices: {1: {}, 2: {}}")
+        return True
 
     with (
         patch("cync_lan.cloud_api.CyncCloudAPI") as mock_api_cls,
@@ -398,6 +401,54 @@ async def test_refresh_added_device_triggers_reload(hass, tmp_path):
         await _refresh_export_and_reload_if_changed(hass, entry, cfg_file)
 
     mock_reload.assert_awaited_once_with(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("token_ok", "export_ok", "needs_reauth"),
+    [
+        (True, True, False),  # "succeeded", but the file has no devices
+        (True, False, False),
+        (True, False, True),
+        (False, False, True),
+        (False, False, False),
+    ],
+    ids=["empty-export", "outage", "rejected", "no-token", "refresh-timeout"],
+)
+async def test_refresh_never_removes_every_device(
+    hass, tmp_path, token_ok, export_ok, needs_reauth
+):
+    """An expired token once emptied the config, and every device was deleted
+    with no reauth prompt (#67)."""
+    from homeassistant.helpers import device_registry as dr
+
+    from custom_components.cync_lan import _refresh_export_and_reload_if_changed
+
+    cfg_file = tmp_path / "cync_mesh.yaml"
+    cfg_file.write_text("devices: {1: {}}")
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    entry.runtime_data = MagicMock()
+    entry.runtime_data.ncync_server.node_devices = {1: MagicMock()}
+    device = _register_device(hass, entry, 1)
+
+    async def _empty_the_file():
+        cfg_file.write_text("devices: {}  # emptied")
+        os.utime(cfg_file, (1, 1))  # certain to differ, whatever the clock does
+        return export_ok
+
+    with (
+        patch("cync_lan.cloud_api.CyncCloudAPI") as mock_api_cls,
+        patch("cync_lan.utils.parse_config", new=AsyncMock(return_value={})),
+        patch.object(entry, "async_start_reauth") as mock_reauth,
+    ):
+        api = mock_api_cls.shared.return_value
+        api.check_token = AsyncMock(return_value=token_ok)
+        api.export_config_file = AsyncMock(side_effect=_empty_the_file)
+        api.needs_reauth = needs_reauth
+        await _refresh_export_and_reload_if_changed(hass, entry, cfg_file)
+
+    assert dr.async_get(hass).async_get(device.id) is not None
+    assert mock_reauth.called is needs_reauth
 
 
 async def test_refresh_swallows_exceptions(hass, tmp_path):
