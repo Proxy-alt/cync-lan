@@ -12,6 +12,19 @@
 # those separately here or the two sets will disagree.
 pytest-homeassistant-custom-component==0.13.347
 
+# Home Assistant pins its Bluetooth stack in the bluetooth integration's own
+# manifest, which pip never reads, so these floated. habluetooth 10 dropped
+# recover_adapter, which the test plugin patches in every test, and the whole
+# suite errored in setup. Copy these from homeassistant/components/bluetooth/
+# manifest.json whenever the pin above moves.
+habluetooth==6.26.5
+bleak==3.0.2
+bleak-retry-connector==4.6.1
+bluetooth-adapters==2.4.0
+bluetooth-auto-recovery==1.6.4
+bluetooth-data-tools==1.29.18
+dbus-fast==5.0.22; sys_platform == "linux"
+
 # manifest.json's "requirements", installed so the suite exercises the real
 # published package rather than a stub. Keep in step with manifest.json when
 # either moves.
