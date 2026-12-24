@@ -251,7 +251,15 @@ def get_cloud_api(hass: HomeAssistant) -> "CyncCloudAPI":
     from cync_lan.cloud_api import CyncCloudAPI
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-    return CyncCloudAPI.shared(session=async_get_clientsession(hass))
+    api = CyncCloudAPI.shared(session=async_get_clientsession(hass))
+    # The shared client reads its config once, when first created. Without
+    # this, a retry after a mistyped login resends the first attempt's
+    # credentials until Home Assistant restarts.
+    api.config = api.config.with_credentials(
+        os.environ.get("CYNC_ACCOUNT_USERNAME", ""),
+        os.environ.get("CYNC_ACCOUNT_PASSWORD", ""),
+    )
+    return api
 
 
 async def refresh_cloud_export(hass: HomeAssistant) -> bool:
