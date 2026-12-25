@@ -653,3 +653,77 @@ async def test_setup_entry_group_parse_failure_does_not_block_setup(hass, tmp_pa
 
     assert result is True
     assert entry.runtime_data.groups == {}
+
+
+def _plug(*sub_ids):
+    from cync_lan.devices import CyncDevice
+    from cync_lan.structs import EntityState
+
+    return CyncDevice(
+        dev_id=29,
+        dev_type=67,
+        name="Outdoor Plug",
+        entities={
+            i: EntityState(dev_id=29, sub_id=i, name=f"Outlet {i}") for i in sub_ids
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    ("running", "exported", "reloads"),
+    [((800,), (1, 2), True), ((1, 2), (1, 2), False), ((0, 1, 2), (1, 2), False)],
+    ids=["outlets-split", "unchanged", "extra-endpoint-while-running"],
+)
+async def test_refresh_reloads_when_a_known_device_gains_outlets(
+    hass, tmp_path, running, exported, reloads
+):
+    from custom_components.cync_lan import _refresh_export_and_reload_if_changed
+
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    entry.runtime_data = MagicMock()
+    entry.runtime_data.ncync_server.node_devices = {29: _plug(*running)}
+
+    with (
+        patch(
+            "custom_components.cync_lan.refresh_cloud_export",
+            new=AsyncMock(return_value=True),
+        ),
+        patch("custom_components.cync_lan._config_mtime", side_effect=[1, 2]),
+        patch(
+            "cync_lan.utils.parse_config",
+            new=AsyncMock(return_value={29: _plug(*exported)}),
+        ),
+        patch(
+            "homeassistant.config_entries.ConfigEntries.async_reload", new=AsyncMock()
+        ) as mock_reload,
+    ):
+        await _refresh_export_and_reload_if_changed(
+            hass, entry, tmp_path / "cync_mesh.yaml"
+        )
+
+    assert mock_reload.await_count == int(reloads)
+
+
+@pytest.mark.parametrize("sub_ids", [(1, 2), (0,)], ids=["dual", "single"])
+async def test_the_merged_switch_is_removed_once_outlets_have_their_own(hass, sub_ids):
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.cync_lan import _prune_replaced_outlet_switches
+
+    entry = _make_entry()
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+
+    def add(domain, suffix):
+        return registry.async_get_or_create(
+            domain, DOMAIN, f"{entry.entry_id}_29{suffix}", config_entry=entry
+        ).entity_id
+
+    merged = add("switch", "")
+    others = [add("switch", "_1"), add("switch", "_mitm_mode"), add("sensor", "")]
+
+    _prune_replaced_outlet_switches(hass, entry, {29: _plug(*sub_ids)})
+
+    assert (registry.async_get(merged) is None) is (len(sub_ids) > 1)
+    assert all(registry.async_get(e) for e in others)

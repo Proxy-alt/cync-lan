@@ -334,6 +334,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     _prune_indicator_led_entities(hass, entry)
+    _prune_replaced_outlet_switches(hass, entry, node_map)
 
     # Register the bridge device up front so every platform's devices can link to
     # it by registry id (via_device_id) regardless of platform setup order.
@@ -424,6 +425,17 @@ async def _refresh_export_and_reload_if_changed(
         removed_ids = old_ids - new_ids
         added_ids = new_ids - old_ids
 
+        # Outlets of a device we already had, e.g. once an export stops
+        # merging both outlets of a dual plug into one. Additions only: the
+        # running device can pick up endpoints the file does not list.
+        running = entry.runtime_data.ncync_server.node_devices
+        new_outlet_ids = {
+            dev_id
+            for dev_id in old_ids & new_ids
+            if set(new_map[dev_id].entities or {})
+            - set(running[dev_id].entities or {})
+        }
+
         if old_ids and not new_ids:
             _LOGGER.warning(
                 "The refreshed Cync export has no devices, keeping the current %d",
@@ -434,10 +446,12 @@ async def _refresh_export_and_reload_if_changed(
         if removed_ids:
             _remove_stale_devices(hass, entry, removed_ids)
 
-        if added_ids:
+        if added_ids or new_outlet_ids:
             _LOGGER.info(
-                "Cync account has %d new device(s), reloading entry to add them",
+                "Cync account has %d new device(s) and %d device(s) with new "
+                "outlets, reloading entry to add them",
                 len(added_ids),
+                len(new_outlet_ids),
             )
             await hass.config_entries.async_reload(entry.entry_id)
         elif removed_ids:
@@ -510,3 +524,23 @@ def _prune_indicator_led_entities(hass: HomeAssistant, entry: ConfigEntry) -> No
     for reg_entry in list(er.async_entries_for_config_entry(registry, entry.entry_id)):
         if reg_entry.unique_id.endswith(stale):
             registry.async_remove(reg_entry.entity_id)
+
+
+def _prune_replaced_outlet_switches(
+    hass: HomeAssistant, entry: ConfigEntry, node_map: dict[int, Any]
+) -> None:
+    """Remove the single switch of a device that now has one per outlet.
+
+    A dual plug whose outlets were merged into one got a switch for the whole
+    device. Its outlets have switches of their own, so that one would stay
+    behind as permanently unavailable.
+    """
+    registry = er.async_get(hass)
+    for dev_id, node in node_map.items():
+        if not (node.is_switch and node.has_multi_entities):
+            continue
+        entity_id = registry.async_get_entity_id(
+            "switch", DOMAIN, f"{entry.entry_id}_{dev_id}"
+        )
+        if entity_id is not None:
+            registry.async_remove(entity_id)

@@ -9,6 +9,21 @@ Docker/MQTT add-on's own version scheme - all three are versioned and
 released separately, even though this integration depends on `cync-lan` to
 do the actual protocol work.
 
+### 2.16.1
+
+**Requires cync-lan 0.17.1.**
+
+- **Dual outdoor plugs get a switch for each outlet** on accounts with a
+  ten-digit home ID. Both outlets used to be merged into one
+  ([#58](https://github.com/Proxy-alt/cync-lan/issues/58), library fix by
+  @iReadTOS). They appear after the next export refresh, by default 24 hours
+  after Home Assistant starts. The old single switch is removed, so automations
+  using it need to point at the new ones.
+- **A mistyped login can be corrected straight away.** Every retry used to
+  resend the first email and password until Home Assistant was restarted
+  ([#70](https://github.com/Proxy-alt/cync-lan/pull/70), contributed by
+  @Nathan-D-R).
+
 ### 2.16.0
 
 **Requires cync-lan 0.17.0,** which brings over fixes from
