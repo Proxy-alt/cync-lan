@@ -1063,3 +1063,40 @@ async def test_an_otp_is_passed_as_a_string_not_an_int(hass):
     sent = api.send_otp.await_args.args[0]
     assert isinstance(sent, str), f"sent as {type(sent).__name__}"
     assert sent == "654321", "surrounding whitespace should be trimmed, not cast away"
+
+
+async def test_retry_after_a_mistyped_login_uses_the_new_credentials(hass, monkeypatch):
+    """The shared client is built on the first attempt and reads its config
+    then. Without a refresh, every retry resent the first email and password,
+    so a typo could only be cleared by restarting Home Assistant."""
+    from cync_lan.cloud_api import CyncCloudAPI
+
+    for name in ("CYNC_ACCOUNT_USERNAME", "CYNC_ACCOUNT_PASSWORD"):
+        monkeypatch.setenv(name, "")
+    monkeypatch.setattr(CyncCloudAPI, "_instance", None)
+    seen = []
+
+    async def _request_otp(self):
+        seen.append((self.config.username, self.config.password))
+        return self.config.username == "user@example.com"
+
+    with (
+        patch.object(CyncCloudAPI, "check_token", AsyncMock(return_value=False)),
+        patch.object(CyncCloudAPI, "request_otp", _request_otp),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"account_username": "user", "account_password": "wrong"},
+        )
+        assert result["errors"] == {"base": "invalid_auth"}
+
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {"account_username": "user@example.com", "account_password": "right"},
+        )
+
+    assert seen == [("user", "wrong"), ("user@example.com", "right")]
+    assert result["step_id"] == "otp"
