@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 
 if TYPE_CHECKING:
     from cync_lan.cloud_api import CyncCloudAPI
@@ -26,6 +27,21 @@ _LOGGER = logging.getLogger(__name__)
 # connections reached") and legitimate reconnects get treated as attackers.
 _DEFAULT_MAX_TCP_CONN = 8
 _MAX_TCP_CONN_HEADROOM = 4
+
+
+def find_device(
+    hass: HomeAssistant, identifier: tuple[str, str], entry_id: str
+) -> dr.DeviceEntry | None:
+    """Look up one of an entry's devices by identifier, on old and new cores.
+
+    Current Home Assistant only guarantees identifiers unique within a config
+    entry and deprecates async_get_device (removal 2027.8). Older cores only
+    have async_get_device.
+    """
+    registry = dr.async_get(hass)
+    if hasattr(registry, "async_get_device_by_identifier"):
+        return registry.async_get_device_by_identifier(identifier, entry_id)
+    return registry.async_get_device(identifiers={identifier})
 
 
 def _prepare_config_dir(config_dir: str) -> int:

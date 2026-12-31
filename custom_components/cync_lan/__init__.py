@@ -55,7 +55,12 @@ from .const import (
     MANUFACTURER,
 )
 from .services import async_setup_services, async_unload_services
-from .util import configure_environment, get_cloud_api, refresh_cloud_export
+from .util import (
+    configure_environment,
+    find_device,
+    get_cloud_api,
+    refresh_cloud_export,
+)
 
 if TYPE_CHECKING:
     from cync_lan.server import nCyncServer
@@ -470,7 +475,7 @@ def _remove_stale_devices(
     device_reg = dr.async_get(hass)
     for dev_id in removed_dev_ids:
         identifier = (DOMAIN, f"{entry.entry_id}_{dev_id}")
-        device = device_reg.async_get_device(identifiers={identifier})
+        device = find_device(hass, identifier, entry.entry_id)
         if device is not None:
             device_reg.async_remove_device(device.id)
 

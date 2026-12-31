@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
@@ -18,6 +17,7 @@ from .bridge import (
     signal_indicator_led_update,
 )
 from .const import DOMAIN, MANUFACTURER
+from .util import find_device
 
 if TYPE_CHECKING:
     from cync_lan.devices import CyncDevice
@@ -33,7 +33,7 @@ def _bridge_device_id(hass: Optional[HomeAssistant], entry_id: str) -> Optional[
     if hass is None or not _HAS_VIA_DEVICE_ID:
         return None
     try:
-        device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, entry_id)})
+        device = find_device(hass, (DOMAIN, entry_id), entry_id)
     except Exception:  # noqa: BLE001 - fall back to the legacy tuple
         return None
     return device.id if device else None
